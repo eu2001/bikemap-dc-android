@@ -397,12 +397,12 @@ class _ReportSheetState extends State<_ReportSheet> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _sending
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Enviando...', style: TextStyle(fontWeight: FontWeight.w600)),
-                          SizedBox(width: 10),
-                          SizedBox(
+                          Text(L('Sending...', 'Enviando...'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 10),
+                          const SizedBox(
                             width: 16, height: 16,
                             child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                           ),

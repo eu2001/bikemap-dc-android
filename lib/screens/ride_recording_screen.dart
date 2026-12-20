@@ -324,8 +324,8 @@ class _RideRecordingScreenState extends State<RideRecordingScreen> {
                                 color: Colors.orange,
                                 borderRadius: BorderRadius.circular(16),
                               ),
-                              child: const Text('PAUSADO',
-                                  style: TextStyle(
+                              child: Text(L('PAUSED', 'EN PAUSA'),
+                                  style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold)),
                             ),
