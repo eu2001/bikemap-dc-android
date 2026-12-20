@@ -108,6 +108,12 @@ class BikeMapDCApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.red.shade700),
           useMaterial3: true,
         ),
+        // Held sideways, Android puts its navigation buttons (or the camera
+        // cutout) at the side: keep every screen and sheet clear of them.
+        builder: (context, child) => ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          child: SafeArea(top: false, bottom: false, child: child!),
+        ),
         home: const _Root(),
       ),
     );

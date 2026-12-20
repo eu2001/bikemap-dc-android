@@ -518,7 +518,8 @@ class AppState extends ChangeNotifier {
     final uid = currentUserId;
     if (uid == null) return;
     await _onSignedIn(uid);
-    await fetchPOIs();
+    // Refresh the map behind the sheet; the sign-in is already done.
+    unawaited(fetchPOIs());
   }
 
   /// One-time setup for Google/Apple accounts: saves the chosen username and

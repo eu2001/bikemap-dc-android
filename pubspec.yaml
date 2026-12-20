@@ -2,7 +2,7 @@ name: bikemap_dc
 description: "BikeMap DC: community bike map for the Washington, DC area."
 publish_to: 'none'
 
-version: 1.2.0+6
+version: 1.2.0+7
 
 environment:
   sdk: ^3.11.5
