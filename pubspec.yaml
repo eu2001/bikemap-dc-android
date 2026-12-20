@@ -1,8 +1,8 @@
 name: bikemap_dc
-description: "DC Collaborative Bike Map"
+description: "BikeMap DC: community bike map for the Washington, DC area."
 publish_to: 'none'
 
-version: 1.1.0+5
+version: 1.2.0+6
 
 environment:
   sdk: ^3.11.5
@@ -10,47 +10,73 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
-
   cupertino_icons: ^1.0.8
 
-  # Map
+  # Supabase backend (auth, db, edge functions, storage, realtime)
+  supabase_flutter: ^2.8.0
+
+  # Map widget — OpenStreetMap tiles via flutter_map (no API key needed)
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
 
-  # Supabase
-  supabase_flutter: ^2.9.0
+  # Device location for "center on me" + 100m-zoom-near-user logic
+  geolocator: ^13.0.0
 
-  # Location
-  geolocator: ^13.0.2
-  permission_handler: ^11.3.1
-
-  # State
-  provider: ^6.1.2
-
-  # Images
-  cached_network_image: ^3.4.1
+  # Photo picker for community-alert submissions
   image_picker: ^1.1.2
 
-  # Storage / Prefs
-  shared_preferences: ^2.3.5
+  # Local cache for POIs + infra (matches iOS 24h disk cache layer)
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
 
-  # Sound + Notifications (parity with BikeMap SJC — no Firebase needed)
+  # State management — using built-in ChangeNotifier; provider for DI
+  provider: ^6.1.2
+
+  # Native splash screen (shown while Flutter initializes on cold launch)
+  flutter_native_splash: ^2.4.4
+
+  # Audio playback (bird-chirp on launch — same clip as iOS)
   audioplayers: ^6.1.0
-  flutter_local_notifications: ^18.0.1
-  workmanager: ^0.9.0+3
 
-  # Utils
-  url_launcher: ^6.3.1
-  intl: ^0.20.2
+  # Open mailto: / external URLs from the "Sobre o App" sheet
+  url_launcher: ^6.3.0
+
+  # Dates in the admin reports list
+  intl: ^0.19.0
+
+  # Share the ride / month summary image
+  share_plus: ^13.3.1
+
+  # Point photos, profile photos (same as BikeMap SJC)
+  cached_network_image: ^3.4.1
+  file_picker: ^13.6.3
+  flutter_image_compress: ^2.5.1
+
+  # System notifications (banner) when a new community alert arrives via
+  # Supabase Realtime. No Firebase / FCM — just local notifications
+  # posted from the realtime listener.
+  flutter_local_notifications: ^18.0.1
+
+  # Background polling for community alerts when the app is closed —
+  # WorkManager fires a periodic task (Android-minimum 15min) that
+  # queries Supabase notifications and posts a local banner.
+  workmanager: ^0.9.0+3
+  # Google / Apple sign-in (same Supabase project as BikeMap SJC).
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
+  crypto: ^3.0.8
+  permission_handler: ^11.3.1
+  # Spoken alerts while riding (pt-BR).
+  flutter_tts: ^4.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  flutter_launcher_icons: ^0.14.4
+  # Generates all required launcher-icon sizes from one source image
+  flutter_launcher_icons: ^0.14.2
 
+# ---- Launcher icon ----
 flutter_launcher_icons:
   android: true
   ios: false
@@ -62,8 +88,8 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
-  generate: true
   assets:
     - assets/avatars/
     - assets/branding/
     - assets/audio/
+    - assets/theft_risk_dc.json

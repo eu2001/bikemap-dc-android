@@ -1,147 +1,196 @@
+import 'localization.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'backend.dart';
 import 'models/poi.dart';
-import 'services/supabase_client.dart';
 import 'services/app_state.dart';
-import 'services/local_notifications.dart';
 import 'services/background_poll.dart';
-import 'screens/splash_screen.dart';
-import 'screens/welcome_screen.dart';
-import 'screens/map_screen.dart';
+import 'services/launch_sound.dart';
+import 'services/local_notifications.dart';
+import 'screens/intro_screen.dart';
+import 'screens/terms_screen.dart';
+import 'ride_recorder.dart';
+import 'rides_state.dart';
+import 'screens/main_scaffold.dart';
 
-/// Eagerly-created singleton so the notification-tap handler (wired up
-/// before runApp) can route the user to the relevant POI once the map
-/// is on screen.
-final AppState _appState = AppState();
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SupabaseConfig.init();
-
-  // Local notifications + 15-minute background poll fan-out (parity with
-  // BikeMap SJC — no Firebase needed). Fire-and-forget so we don't block
-  // the first frame.
-  unawaited(LocalNotifications.instance.init());
-  unawaited(BackgroundPoll.init().then((_) => BackgroundPoll.schedule()));
-
-  // When the user taps a community-alert banner, parse the payload and
-  // ask AppState to focus the POI on the map.
+  // Portuguese month/day names for ride dates and stats.
+  await initializeDateFormatting('en_US');
+  await initializeDateFormatting('es_US');
+  await AppLanguage.instance.load();
+  // Shared database (SP, SJC, DC): the x-app-city header picks SP's map
+  // points, lanes and notifications. The server defaults to 'sp' too.
+  await Supabase.initialize(
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
+    headers: supabaseHeaders,
+  );
+  // Create AppState eagerly so the notification-tap handler can route the
+  // user: a point on the map, the group rides or the team messages. Set
+  // before init() so a cold launch from a notification is handled too.
+  final appState = AppState()..restoreSession();
   LocalNotifications.instance.onTap = (payload) {
+    // payload format: poi=<id>&lat=<n>&lng=<n>&t=<title>&b=<body>
     final params = Uri.splitQueryString(payload);
+    if (params['open'] == 'group_rides') {
+      appState.openGroupRides();
+      return;
+    }
+    if (params['open'] == 'admin_messages') {
+      appState.openTeamMessages();
+      return;
+    }
+    if (params['open'] == 'friends') {
+      appState.openFriends();
+      return;
+    }
+    if (params['open'] == 'notifications') {
+      appState.openNotifications();
+      return;
+    }
     final poiId = params['poi'];
     if (poiId == null) return;
-    final lat = double.tryParse(params['lat'] ?? '') ?? 0;
-    final lng = double.tryParse(params['lng'] ?? '') ?? 0;
-    final title = params['t'] ?? '';
-    final body = params['b'] ?? '';
-    POI? existing;
-    for (final p in _appState.pois) {
-      if (p.id == poiId) {
-        existing = p;
-        break;
-      }
-    }
-    final poi = existing ??
+    final existing = appState.pois.where((p) => p.id == poiId).firstOrNull;
+    appState.requestFocusPOI(existing ??
         POI(
           id: poiId,
-          type: 'furto',
-          lat: lat,
-          lng: lng,
-          title: title,
-          description: body,
-          author: '',
-        );
-    _appState.requestFocusPOI(poi);
+          typeRaw: 'furto',
+          lat: double.tryParse(params['lat'] ?? '') ?? 0,
+          lng: double.tryParse(params['lng'] ?? '') ?? 0,
+          title: params['t'] ?? '',
+          description: params['b'] ?? '',
+          authorUsername: '',
+        ));
+    appState.requestTab(0); // the map
   };
-
-  runApp(const BikeMapDCApp());
+  // Prime the local-notifications plugin (creates the channels + asks for
+  // POST_NOTIFICATIONS on Android 13+).
+  unawaited(LocalNotifications.instance.init());
+  // Wake the WorkManager isolate every 15 min to poll for notifications
+  // even when the app is fully closed (no Firebase / FCM).
+  unawaited(BackgroundPoll.init().then((_) => BackgroundPoll.schedule()));
+  // Bird-chirp once on cold launch — parity with iOS.
+  Future.delayed(const Duration(milliseconds: 250), LaunchSound.playOnce);
+  runApp(ListenableBuilder(
+    listenable: AppLanguage.instance,
+    // A new language redraws every screen.
+    builder: (_, _) => BikeMapDCApp(
+        key: ValueKey(AppLanguage.instance.isSpanish), appState: appState),
+  ));
 }
 
-/// Reads `appLanguage` from SharedPreferences and exposes a global override
-/// so the Language picker in Edit Profile takes effect immediately.
-class AppLocale {
-  static final ValueNotifier<Locale?> override = ValueNotifier(null);
-  static Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('appLanguage') ?? 'system';
-    switch (raw) {
-      case 'en':
-        override.value = const Locale('en');
-        break;
-      case 'es':
-        override.value = const Locale('es', '419');
-        break;
-      default:
-        override.value = null;
-    }
-  }
-}
 
-class BikeMapDCApp extends StatefulWidget {
-  const BikeMapDCApp({super.key});
-
-  @override
-  State<BikeMapDCApp> createState() => _BikeMapDCAppState();
-}
-
-class _BikeMapDCAppState extends State<BikeMapDCApp> {
-  @override
-  void initState() {
-    super.initState();
-    AppLocale.load();
-  }
+class BikeMapDCApp extends StatelessWidget {
+  final AppState appState;
+  const BikeMapDCApp({super.key, required this.appState});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _appState,
-      child: ValueListenableBuilder<Locale?>(
-        valueListenable: AppLocale.override,
-        builder: (_, locale, __) => MaterialApp(
-          title: 'BikeMap DC',
-          debugShowCheckedModeBanner: false,
-          locale: locale,
-          supportedLocales: const [Locale('en'), Locale('es', '419')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F8C33)),
-            useMaterial3: true,
-          ),
-          home: const _RootGate(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: appState),
+        // Rides + stats (shared code with SJC); needs AppState.
+        ChangeNotifierProvider(
+            lazy: false, create: (ctx) => RidesState(ctx.read<AppState>())),
+        // GPS ride recorder (Pedaladas tab).
+        ChangeNotifierProvider(create: (_) => RideRecorder()),
+      ],
+      child: MaterialApp(
+        title: 'BikeMap DC',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.red.shade700),
+          useMaterial3: true,
         ),
+        home: const _Root(),
       ),
     );
   }
 }
 
-class _RootGate extends StatefulWidget {
-  const _RootGate();
+/// Everyone starts on the map (guests too, like BikeMap SJC): the map
+/// screen opens the sign-in sheet for guests. A signed-in user must accept
+/// the current terms first (after the one-time Google/Apple setup).
+class _Root extends StatefulWidget {
+  const _Root();
+
   @override
-  State<_RootGate> createState() => _RootGateState();
+  State<_Root> createState() => _RootState();
 }
 
-class _RootGateState extends State<_RootGate> {
-  bool _splashDone = false;
+class _RootState extends State<_Root> {
+  bool _showSplash = true;
+
+  /// First-run introduction; null until the saved flag is read.
+  bool? _introSeen;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1100), () {
-      if (mounted) setState(() => _splashDone = true);
+    IntroScreen.wasSeen().then((seen) {
+      if (mounted) setState(() => _introSeen = seen);
+    });
+    Future.delayed(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _showSplash = false);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_splashDone) return const SplashScreen();
-    final state = context.watch<AppState>();
-    return state.userId != null ? const MapScreen() : const WelcomeScreen();
+    if (_showSplash || _introSeen == null) return const _SplashView();
+    if (_introSeen == false) {
+      return IntroScreen(onDone: () {
+        IntroScreen.markSeen();
+        setState(() => _introSeen = true);
+      });
+    }
+    final gate = context.select<AppState, bool>((s) =>
+        s.isAuthenticated &&
+        s.needsTerms &&
+        s.currentProfile?.needsSetup != true);
+    return gate ? const TermsGateScreen() : const MainScaffold();
+  }
+}
+
+/// Pulsing logo while the app starts.
+class _SplashView extends StatefulWidget {
+  const _SplashView();
+
+  @override
+  State<_SplashView> createState() => _SplashViewState();
+}
+
+class _SplashViewState extends State<_SplashView> {
+  bool _bright = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _bright = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      child: Center(
+        child: AnimatedOpacity(
+          opacity: _bright ? 1.0 : 0.35,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+          onEnd: () => setState(() => _bright = !_bright),
+          child: Image.asset('assets/branding/logo.png',
+              width: 240, height: 240, fit: BoxFit.contain),
+        ),
+      ),
+    );
   }
 }

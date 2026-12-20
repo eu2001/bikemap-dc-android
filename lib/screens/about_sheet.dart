@@ -1,298 +1,289 @@
+import '../localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// "About" bottom sheet — branding card + contact email + report-problem button.
+/// Privacy policy page (same one as the store listing).
+const privacyPolicyUrl =
+    'https://sites.google.com/view/bikemapdc-privacypolicy/in%C3%ADcio';
+
+/// "Sobre o App" modal sheet — opens from "Sobre o BikeMap DC" in Perfil
+/// (signed in or guest). Mirrors the iOS layout: app info card, contact email
+/// card, and a "Reportar erro no mapa" button.
 class AboutSheet extends StatelessWidget {
   const AboutSheet({super.key});
 
-  static const _adminEmail = 'bikemap.dc@gmail.com';
-  static const _userGuideUrl = 'https://sites.google.com/view/bikemapdc-user-guide/in%C3%ADcio';
+  static const _supportEmail = 'bikemap.dc@gmail.com';
 
-  Future<void> _openUrl(BuildContext ctx, String url) async {
-    final uri = Uri.parse(url);
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text("Couldn't open $url")),
-        );
-      }
-    } catch (_) {
-      if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text("Couldn't open $url")),
-        );
-      }
-    }
-  }
-
-  Future<void> _openMail(BuildContext ctx, String subject) async {
-    // Build the mailto URL manually so query encoding works the same on
-    // every mail client (Gmail's Android intent is picky about Uri(...)).
-    final encoded = Uri.encodeComponent(subject);
-    final uri = Uri.parse('mailto:$_adminEmail?subject=$encoded');
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text('No mail app found. Write to $_adminEmail')),
-        );
-      }
-    } catch (_) {
-      if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text('No mail app found. Write to $_adminEmail')),
-        );
-      }
-    }
-  }
+  /// Public user guide. Hosted on Google Sites — replace this constant with
+  /// the final URL once you publish it.
+  static const _guideUrl =
+      'https://sites.google.com/view/bikemapdc-user-guide/in%C3%ADcio';
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.5,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFFF2F2F7),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+    return Material(
+      color: const Color(0xFFEFEFF4),
+      child: SafeArea(
         child: Column(
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            // Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  const Expanded(
-                    child: Center(
-                      child: Text('About',
-                          style: TextStyle(
-                              fontSize: 20, fontWeight: FontWeight.w700)),
-                    ),
+                  Center(
+                    child: Text(L('About the app', 'Acerca de la app'),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Close'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 4, offset: const Offset(0, 1)),
+                        ],
+                      ),
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                        ),
+                        child: Text(L('Close', 'Cerrar'),
+                            style: TextStyle(fontSize: 16)),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
+
             Expanded(
               child: ListView(
-                controller: scroll,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
                 children: [
-                  // Branding card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                  // App identity card
+                  _card(child: Padding(
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.asset('assets/branding/logo.png',
-                              width: 56, height: 56, fit: BoxFit.cover),
+                        ClipOval(
+                          child: Image.asset(
+                            'assets/branding/logo.png',
+                            width: 64, height: 64, fit: BoxFit.cover,
+                          ),
                         ),
                         const SizedBox(width: 14),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('BikeMap DC',
-                                style: TextStyle(
-                                    fontSize: 17, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text('DC Collaborative Bike Map',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.grey.shade600)),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('BikeMap DC',
+                                  style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700)),
+                              SizedBox(height: 2),
+                              Text(L('Washington, DC Bike Map', 'Mapa ciclista de Washington, DC'),
+                                  style: TextStyle(
+                                      fontSize: 14, color: Colors.black54)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
+                  )),
+
+                  const SizedBox(height: 28),
+                  _sectionLabel(L('User guide', 'Guía del usuario')),
+                  _card(child: InkWell(
+                    onTap: () => _openUrl(context, _guideUrl),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.menu_book, color: Color(0xFF0A66C2)),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              L('How to use BikeMap DC', 'Cómo usar BikeMap DC'),
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  color: Color(0xFF0A66C2),
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Icon(Icons.open_in_new,
+                              size: 18, color: Colors.black38),
+                        ],
+                      ),
+                    ),
+                  )),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+                    child: Text(
+                      L('Explains each map layer, the data sources (DC Open Data (Vision Zero) for crashes, DC bike network data, OSM and the community for places) and how to contribute.', 'Explica cada capa del mapa, las fuentes de datos (DC Open Data (Vision Zero) para accidentes, datos de la red ciclista de DC, OSM y la comunidad para los lugares) y cómo contribuir.'),
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
                   ),
 
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('Contact the admin',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade800)),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        InkWell(
-                          onTap: () => _openMail(context, 'Contact - BikeMap DC'),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
+                  const SizedBox(height: 28),
+                  _sectionLabel(L('Contact the admins', 'Contacta a la administración')),
+                  _card(child: InkWell(
+                    onTap: () => _openMail(context),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36, height: 36,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0A66C2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.mail,
+                                color: Colors.white, size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.email, color: Colors.blue),
-                                const SizedBox(width: 14),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Email',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey.shade600)),
-                                    const SizedBox(height: 2),
-                                    const Text(_adminEmail,
-                                        style: TextStyle(
-                                            color: Colors.blue,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500)),
-                                  ],
-                                ),
+                                Text('E-mail',
+                                    style: TextStyle(
+                                        fontSize: 13, color: Colors.black54)),
+                                SizedBox(height: 2),
+                                Text(_supportEmail,
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        color: Color(0xFF0A66C2),
+                                        fontWeight: FontWeight.w500)),
                               ],
                             ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: Text(
-                            'Questions, suggestions or info about the DC bike map? Contact the team.',
-                            style: TextStyle(
-                                fontSize: 13, color: Colors.grey.shade600),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    ),
+                  )),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+                    child: Text(
+                      L('Questions, suggestions or info about the DC bike map? Get in touch with the team.', '¿Dudas, sugerencias o información sobre el mapa ciclista de DC? Contacta al equipo.'),
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                   ),
 
-                  // ---- User Guide card ----
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 28),
+                  _sectionLabel(L('Report a problem', 'Reportar un problema')),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => _openMail(context,
+                          subject: L('Report a map error — BikeMap DC', 'Reportar un error en el mapa — BikeMap DC'),
+                          body: L('Describe the error or outdated information you found on the map:\n\n', 'Describe el error o la información desactualizada que encontraste en el mapa:\n\n')),
+                      icon: const Icon(Icons.report, color: Colors.white),
+                      label: Text(L('Report a map error', 'Reportar error en el mapa'),
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('Learn how to use the app',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade800)),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.blue,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              onPressed: () => _openUrl(context, _userGuideUrl),
-                              icon: const Icon(Icons.menu_book, color: Colors.white),
-                              label: const Text('Open user guide',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 16)),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: Text(
-                            'Walks through every feature — adding points, registering bikes, reading the legend, and more.',
-                            style: TextStyle(
-                                fontSize: 13, color: Colors.grey.shade600),
-                          ),
-                        ),
-                      ],
+                    padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+                    child: Text(
+                      L('Found an error or outdated info on the map? Use the button above to let us know by email.', '¿Encontraste un error o información desactualizada en el mapa? Usa el botón de arriba para avisarnos por correo.'),
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                   ),
-
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('Report problem',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade800)),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.red.shade400,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              onPressed: () =>
-                                  _openMail(context, 'Report Error - BikeMap DC'),
-                              icon: const Icon(Icons.report, color: Colors.white),
-                              label: const Text('Report map error',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 16)),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: Text(
-                            'Found an error or outdated info on the map? Use the button above to let us know by email.',
-                            style: TextStyle(
-                                fontSize: 13, color: Colors.grey.shade600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _openUrl(BuildContext context, String url) async {
+    final uri = Uri.parse(url);
+    final launched =
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) {
+      await Clipboard.setData(ClipboardData(text: url));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: Colors.black87,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Text(
+            L('Couldn\'t open the link. The address was copied to the clipboard.', 'No se pudo abrir el enlace. La dirección se copió al portapapeles.')),
+      ));
+    }
+  }
+
+  Future<void> _openMail(BuildContext context,
+      {String? subject, String? body}) async {
+    final params = <String, String>{};
+    if (subject != null) params['subject'] = subject;
+    if (body != null) params['body'] = body;
+    final uri = Uri(
+      scheme: 'mailto',
+      path: _supportEmail,
+      query: params.isEmpty
+          ? null
+          : params.entries
+              .map((e) =>
+                  '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
+              .join('&'),
+    );
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) {
+      await Clipboard.setData(const ClipboardData(text: _supportEmail));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: Colors.black87,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Text(
+            L('No email app found. Address copied to the clipboard.', 'No se encontró ninguna app de correo. Dirección copiada al portapapeles.')),
+      ));
+    }
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 18, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: child,
     );
   }
 }
